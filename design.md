@@ -2,7 +2,7 @@
 ## 0. Overview
 This report presents the proposed object-oriented design for an ELF Binary Inspector. The application receives a binary file, validates and reads its metadata, then prints a concise inspection report. The design prioritizes clear ownership, validation, and testability.
 
-This report explains the main requirements of the program, technical details of how those requirements are met including our proposed object-oriented architecture, and details of how those requirements are tested. This report solely deals with design, which will be implemented in a further step.
+This report explains the main requirements of the program, technical details of how those requirements are met including our proposed object-oriented architecture, and details of how those requirements are tested. This report describes the implemented design and its evaluation.
 
 ## 1. Requirements
 
@@ -161,7 +161,7 @@ classDiagram
 
 ## Test Design
 
-The final milestone will use unit tests for readers, range checks, and name strategies, plus end-to-end tests that capture the executable's output. The following cases cover every requirement, normal operation, and important invalid-input boundaries:
+The implementation uses unit tests for readers, range checks, and name strategies, plus end-to-end tests that capture the executable's output. The following cases cover every requirement, normal operation, and important invalid-input boundaries:
 
 ### Planned Test Cases
 
@@ -181,11 +181,30 @@ The final milestone will use unit tests for readers, range checks, and name stra
 
 | Requirement | Supporting tests | Evidence to record in final milestone |
 |---|---|---|
-| R1 — ELF-header validation | T1 | Captured normal output for the supported fixture plus error output without a normal report for all invalid-header fixtures. |
+| R1 — ELF-header validation | T1 | Supported fixture accepted and each invalid-header fixture rejected in unit tests; one malformed header is also checked through the executable. |
 | R2 — Section-header table | T2 | Expected section listing for the good fixture plus safe rejection of each invalid-table fixture. |
-| R3 — Section-name lookup | T3, T7 | Captured section rows showing known names and empty names when `e_shstrndx` is `SHN_UNDEF`. |
+| R3 — Section-name lookup | T3, T7 | Sample report and executable output with empty names when `e_shstrndx` is `SHN_UNDEF`, plus unit tests for malformed names. |
 | R4 — Program-header table | T4 | Expected program-header listing for the good fixture plus safe rejection of each invalid-table fixture. |
 | R5 — Program-header values | T5, T8 | Captured values compared with the checked-in expected output for the fixture. |
 | R6 — ELF-header output | T6 | Captured header block compared with the required format. |
 | R7 — Section output | T7 | Captured sections block compared with the required format. |
 | R8 — Program-header output | T8 | Captured program-headers block compared with the required format. |
+
+## C++ Features
+
+The readers, factory, printer, and file buffer encapsulate their responsibilities. `ElfBinary` composes the header and the section and segment vectors. `FileBuffer` constructs and owns its byte vector, and the resolver interface has a virtual destructor for safe cleanup through the base class. The resolver implementations use virtual functions and `override` for runtime polymorphism; the factory returns a `std::unique_ptr` to the chosen strategy. Readers throw exceptions for malformed input, which `main` catches and reports. STL vectors, spans, strings, and the `std::find` algorithm handle storage and bounded name lookup.
+
+## Evaluation Results
+
+Executed `./build.sh` followed by `ctest --test-dir build --output-on-failure` on December 1, 2026. All 13 CTest entries passed: 12 Google Test cases covering readers, bounds, special cases, and name strategies, plus a Python integration suite with five executable-level checks. Malformed inputs are exercised in unit tests; integration checks the complete report, malformed header and name errors, empty names and program table, and a missing file.
+
+| Test | Actual result | Status |
+|---|---|---|
+| T1 | Supported file accepted; truncated header, bad magic, class, endianness, identity or header version, and machine rejected; a malformed executable input also produces an error without a report. | Pass |
+| T2 | Sample sections match the expected report; invalid offset, count, entry size, and section range rejected; exact table boundaries and non-file-backed sections checked. | Pass |
+| T3 | Sample names match; `SHN_UNDEF` resolves section names to empty strings; invalid index, type, name offset, and unterminated name rejected; malformed names produce no partial report. | Pass |
+| T4 | Sample headers match; zero program headers succeed; invalid offset, count, entry size (including zero with a nonzero count), and segment range rejected; exact table boundaries and non-file-backed segments checked. | Pass |
+| T5–T8 | Complete sample output matches the checked-in expected report, including all header, section, and program-header values and formatting. | Pass |
+| Additional | Missing file reports an error and exits unsuccessfully; unit checks exercise readers, bounds, bodies, and both name strategies. | Pass |
+
+No tests failed. The inspector supports ELF64 little-endian x86-64 files; extended ELF header numbering is not supported. Parsing currently relies on a little-endian host because on-disk structures are copied into native integer fields. `SHT_NOBITS` sections do not have file-backed bodies; their metadata is reported, but their `body` accessor can only return a range that exists in the file. A name resolver referring to a string-table section must not outlive or be used after modifying the owning `ElfBinary`; cached section names assume the same resolver and input bytes are used throughout the model's lifetime.

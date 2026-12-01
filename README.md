@@ -24,3 +24,14 @@ The run script runs the inspector against a `sample.elf` file that is included i
 
 * Note: If on Windows, run ```run.bat``` instead
 
+
+## Tests
+
+The tests require Python 3, Git, and a C++20 compiler. The unit tests use Google Test; CMake uses an installed copy if available, or downloads Google Test 1.15.2 from GitHub on the first build. The integration tests use Python’s built-in `unittest` framework. From the repository root, run:
+
+```sh
+./build.sh
+ctest --test-dir build --output-on-failure
+```
+
+On Windows, run `build.bat` and then the same `ctest` command. To build without the tests or Python, configure CMake with `-DBUILD_TESTING=OFF`.

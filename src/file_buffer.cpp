@@ -10,9 +10,10 @@ FileBuffer::FileBuffer(const std::filesystem::path& path) {
     std::streamsize size = file.tellg();
     file.seekg(0, std::ios::beg);
 
-    data_.resize(size);
-    std::vector<char> buffer(size);
-    file.read(reinterpret_cast<char*>(data_.data()), size);
+    if (size < 0) throw std::runtime_error("Could not determine file size");
+    data_.resize(static_cast<std::size_t>(size));
+    if (size && !file.read(reinterpret_cast<char*>(data_.data()), size))
+        throw std::runtime_error("Could not read file");
 }
 
 std::span<const std::byte> FileBuffer::bytes() { return {data_.data(), data_.size()}; }
