@@ -34,4 +34,11 @@ The tests require Python 3, Git, and a C++20 compiler. The unit tests use Google
 ctest --test-dir build --output-on-failure
 ```
 
-On Windows, run `build.bat` and then the same `ctest` command. To build without the tests or Python, configure CMake with `-DBUILD_TESTING=OFF`.
+For Visual Studio or another multi-configuration generator on Windows, run:
+
+```bat
+build.bat
+ctest --test-dir build -C Debug --output-on-failure
+```
+
+`-C Debug` selects the configuration built by `build.bat`. If you build another configuration, pass its name to both `cmake --build build --config <configuration>` and `ctest --test-dir build -C <configuration>`. To build without the tests or Python, configure CMake with `-DBUILD_TESTING=OFF`.
